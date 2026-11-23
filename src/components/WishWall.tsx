@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Heart, Mail, MailCheck, PenLine, RefreshCw, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { StardustField } from "./StardustField";
-import { privateLettersConfigured, sendPrivateFanLetter } from "../services/privateLetters";
+import { limitPrivateLetterText, privateLetterNameMaxLength, privateLettersConfigured, sendPrivateFanLetter } from "../services/privateLetters";
 import type { Locale } from "../types";
 
 export interface WishWallProps {
@@ -19,16 +19,14 @@ export interface WishWallProps {
   };
 }
 
-function limitText(text: string, count: number) {
-  return Array.from(text).slice(0, count).join("");
-}
-
 function messageFor(error: unknown, zh: boolean) {
   const key = error instanceof Error ? error.message : "";
   if (key === "firebase-not-configured") return zh
     ? "Firebase 尚未配置，暂时无法发送。" : "Firebase chưa được nối nên hiện chưa gửi thư được.";
+  if (key === "firebase-auth-denied") return zh
+    ? "Firebase 无法验证寄信人，请稍后再试。" : "Firebase chưa xác thực được người gửi. Ní thử lại sau nhé.";
   if (key === "permission-denied") return zh
-    ? "无法寄出。请检查 Firebase 权限设置。" : "Firebase từ chối lưu thư. Cần kiểm tra quyền gửi.";
+    ? "寄信人已通过验证，但 Firebase 未允许保存这封信。" : "Firebase đã xác thực người gửi nhưng chưa cho lưu thư.";
   if (key === "rate-limited") return zh
     ? "请求太频繁了，请稍后再试。" : "Có quá nhiều lời gửi cùng lúc. Ní thử lại sau nhé.";
   return zh ? "寄信失败，请稍后再试。" : "Chưa gửi được thư, ní thử lại nhé.";
@@ -118,8 +116,8 @@ export default function WishWall({ locale, maxLength, labels }: WishWallProps) {
                     <input
                       id="private-wish-name"
                       value={name}
-                      onChange={event => setName(limitText(event.target.value, 40))}
-                      maxLength={80}
+                      onChange={event => setName(limitPrivateLetterText(event.target.value, privateLetterNameMaxLength))}
+                      maxLength={privateLetterNameMaxLength}
                       placeholder={zh ? "例如：小雨" : "Ví dụ: Tiểu Vũ"}
                       className="mt-2 w-full rounded-xl border border-[#d4b58b] bg-[#fffdf7] px-4 py-3 text-base text-[#694d32] outline-none placeholder:text-[#a4917b] focus:border-[#bb8b53] focus:ring-2 focus:ring-[#cbac76]/25"
                     />
@@ -128,13 +126,14 @@ export default function WishWall({ locale, maxLength, labels }: WishWallProps) {
                       id="private-wish-message"
                       required
                       value={wish}
-                      onChange={event => setWish(limitText(event.target.value, maxLength))}
+                      onChange={event => setWish(limitPrivateLetterText(event.target.value, maxLength))}
+                      maxLength={maxLength}
                       rows={7}
                       placeholder={zh ? "亲爱的郑老师，生日快乐！愿您……" : "Trịnh lão sư thân mến, chúc thầy..."}
                       className="sealed-mail-textarea mt-2 w-full resize-y rounded-xl border border-[#d4b58b] bg-[#fffdf7] px-4 py-4 text-sm leading-8 text-[#694d32] outline-none placeholder:text-[#a4917b] focus:border-[#bb8b53] focus:ring-2 focus:ring-[#cbac76]/25"
                       aria-describedby="private-wish-count"
                     />
-                    <p id="private-wish-count" className="mt-1 text-right text-xs tabular-nums text-[#876f54]">{Array.from(wish).length}/{maxLength}</p>
+                    <p id="private-wish-count" className="mt-1 text-right text-xs tabular-nums text-[#876f54]">{wish.length}/{maxLength}</p>
                     {!privateLettersConfigured && (
                       <p role="status" className="mt-4 rounded-xl border border-[#d4a270] bg-[#fff2d8] px-4 py-3 text-sm leading-7 text-[#855633]">
                         {zh ? "⚠ 网站尚未连接 Firebase，暂时无法真正寄出祝福。" : "⚠ Website chưa kết nối Firebase nên hiện chưa gửi thư thật được."}

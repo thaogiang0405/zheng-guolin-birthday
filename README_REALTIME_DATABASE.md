@@ -19,6 +19,7 @@ Vào **Realtime Database → Rules**. File [database.rules.json](database.rules.
 
 - Thay `REPLACE_WITH_READER_UID` bằng Firebase Authentication UID của một tài khoản *chỉ dùng trong hệ thống* để đọc thư.
 - Trong dự án đã có Rules cho dữ liệu khác, **chỉ ghép rules cho node `fanLetters` vào Rules hiện tại**, không ghi đè toàn bộ.
+- Bấm **Publish** ở tab **Rules** của đúng Realtime Database mà website đang sử dụng. Cập nhật `database.rules.json` trên GitHub chỉ thay đổi bản trong repo. Workflow GitHub Pages triển khai website, còn Firebase áp dụng Rules đã được xuất bản trong Firebase Console.
 - Không đặt `".read": true` cho `fanLetters`, kể cả khi tên và lời chúc đã ẩn trên web. Nếu public read, bất kỳ ai có URL đều có thể lấy toàn bộ nội dung qua REST.
 - **Đọc thư được bảo vệ bởi Firebase Rules và cổng đọc server-side**. Mã số trong JS của trang tĩnh chỉ là một trải nghiệm mở khóa; bản production cần xác thực mã số trên server và giới hạn số lần thử.
 

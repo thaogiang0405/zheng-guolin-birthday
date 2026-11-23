@@ -9,6 +9,8 @@
  * Do not turn on public RTDB reads: hiding HTML does not protect any data.
  */
 
+import { birthdayConfig } from "../data/birthdayConfig";
+
 export type PrivateFanLetter = {
   id: string;
   name: string;
@@ -26,6 +28,13 @@ const WISH_PATH = "fanLetters";
 
 export const privateLettersConfigured = Boolean(API_KEY && DATABASE_URL);
 export const privateReaderConfigured = Boolean(READER_API_URL);
+export const privateLetterNameMaxLength = 40;
+
+export function limitPrivateLetterText(text: string, maxLength: number): string {
+  const limited = text.slice(0, maxLength);
+  // Firebase counts UTF-16 units. Keep the last emoji intact at the limit.
+  return limited.replace(/[\uD800-\uDBFF]$/, "");
+}
 
 function endpoint(path: string): string {
   if (!privateLettersConfigured) throw new Error("firebase-not-configured");
@@ -37,9 +46,10 @@ function endpoint(path: string): string {
   return DATABASE_URL + "/" + path.replace(/^\/+/, "") + ".json";
 }
 
-async function checkedJson<T>(input: string, options: RequestInit): Promise<T> {
+async function checkedJson<T>(input: string, options: RequestInit, kind: "data" | "auth" = "data"): Promise<T> {
   const res = await fetch(input, options);
   if (!res.ok) {
+    if (kind === "auth" && [400, 401, 403].includes(res.status)) throw new Error("firebase-auth-denied");
     if (res.status === 401 || res.status === 403) throw new Error("permission-denied");
     if (res.status === 429) throw new Error("rate-limited");
     throw new Error("request-failed");
@@ -48,15 +58,17 @@ async function checkedJson<T>(input: string, options: RequestInit): Promise<T> {
 }
 
 export async function sendPrivateFanLetter(input: { name: string; message: string }): Promise<void> {
-  const name = Array.from(input.name.trim()).slice(0, 40).join("");
+  const name = limitPrivateLetterText(input.name.trim(), privateLetterNameMaxLength);
   const message = input.message.trim();
-  if (!message || Array.from(message).length > 500) throw new Error("invalid-message");
+  if (!message || message.length > birthdayConfig.wishes.maxLength) throw new Error("invalid-message");
+  const writeUrl = endpoint(WISH_PATH);
   const sender = await checkedJson<AuthResponse>(
     "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(API_KEY),
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) },
+    "auth",
   );
   await checkedJson<{ name: string }>(
-    endpoint(WISH_PATH) + "?auth=" + encodeURIComponent(sender.idToken),
+    writeUrl + "?auth=" + encodeURIComponent(sender.idToken),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
